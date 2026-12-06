@@ -71,7 +71,9 @@ def bark_push(text):
         try:
             url = (f"{BARK_SERVER}/{BARK_KEY}/"
                    f"{urllib.parse.quote(title)}/{urllib.parse.quote(text)}?sound=telegraph&call=1")
-            urllib.request.urlopen(url, timeout=5)
+            # 绕过系统代理直连: 本机代理软件(127.0.0.1:7078)没在运行时, urlopen 会报 WinError 10061
+            opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+            opener.open(url, timeout=5)
         except Exception as e:
             print(f"⚠️ Bark推送失败: {e}")
     threading.Thread(target=_send, daemon=True).start()
