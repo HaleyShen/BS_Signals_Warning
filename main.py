@@ -21,7 +21,10 @@ speaker = win32com.client.Dispatch("SAPI.SpVoice")
 speaker.Rate = 0  # 语速 -10 ~ 10
 
 # 截图区域（请务必改成你自己的屏幕坐标）
-MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
+#latitude big
+# MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
+#latitude small
+MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
 
 # 网格划分: M行N列, 区域序号按行分配 0,1,2,...
 GRID_ROWS = 3
