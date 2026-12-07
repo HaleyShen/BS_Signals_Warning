@@ -30,8 +30,8 @@ LOOSE = {"sell": (r > 120) & (r - g > 50) & (r - b > 50),
 
 
 def find_lines(mask):
-    """贯穿图表高度 20% 以上的纯色竖线,返回中心 x 列表。"""
-    cols = np.where(mask.sum(axis=0) > h * 0.2)[0]
+    """贯穿图表高度 40% 以上的纯色竖线,返回中心 x 列表。"""
+    cols = np.where(mask.sum(axis=0) > h * 0.4)[0]
     groups = []
     if len(cols):
         s = p = cols[0]
