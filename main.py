@@ -21,10 +21,10 @@ speaker = win32com.client.Dispatch("SAPI.SpVoice")
 speaker.Rate = 0  # 语速 -10 ~ 10
 
 # 截图区域（请务必改成你自己的屏幕坐标）
-#latitude big
-MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
-#latitude small
-#MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
+#Precision 7740
+# MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
+#latitude 7320
+MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
 
 # 网格划分: M行N列, 区域序号按行分配 0,1,2,...
 GRID_ROWS = 3
@@ -54,16 +54,16 @@ BARK_SERVER = "https://api.day.app"  # 自建服务器就改成你的地址
 BARK_KEY = "vhkB4Fg2KH5hKFRJpjEmKL"
 
 # 模板匹配参数
-MATCH_THRESHOLD = 0.65  # 匹配分数阈值(0~1)。真信号一般>0.85,杂波一般<0.45
-NMS_RADIUS = 20         # 同一信号的去重半径(像素)
+MATCH_THRESHOLD = 0.58  # 匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+NMS_RADIUS = 10         # 同一信号的去重半径(像素)
 
 # 行情阈值预警参数(与画面信号预警相互独立)
+MA_CROSS_ALERT_ENABLED = True  # 现价与分时均价金叉/死叉预警的单独开关(与涨跌幅/乖离预警互相独立)
 PRICE_ALERT_ENABLED = True  # 总开关: False 则关闭涨跌幅/乖离预警
 PCT_UP_THRESHOLD = 5.0      # 涨幅上穿该值(%)预警: 从小于5%涨到大于5%
 PCT_DOWN_THRESHOLD = -5.0   # 跌幅下穿该值(%)预警: 从大于-5%跌到小于-5%
 BIAS_UP_THRESHOLD = 3.0     # 乖离上穿该值(百分点)预警: 从小于3%涨到大于3%
 BIAS_DOWN_THRESHOLD = -3.0  # 乖离下穿该值(百分点)预警: 从大于-3%跌到小于-3%
-MA_CROSS_ALERT_ENABLED = True  # 现价与分时均价金叉/死叉预警的单独开关(与涨跌幅/乖离预警互相独立)
 
 def load_template(path):
     tpl = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
