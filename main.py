@@ -35,6 +35,20 @@ GRID_COLS = 4
 stockName_list=['百合花','北方华创','超声电子','创业板指数','电科数字','海能达','金健米业','瑞芯微','盛剑科技','中京电子']
 stockCode_list=['sh603823','sz002371','sz000823','sz159381','sh600850','sz002583','sh600127','sh603893','sh603324','sz002579']
 
+# 行情数据源: "tx" = 腾讯, "sina" = 新浪, 改这一个变量即可切换
+DATA_SOURCE = "tx"
+
+if DATA_SOURCE == "tx":
+    import getStockInfo_tx as quote_module
+elif DATA_SOURCE == "sina":
+    import getStockInfo_sina as quote_module
+else:
+    raise SystemExit(f"❌ 未知数据源 {DATA_SOURCE!r}, 可选: 'tx' / 'sina'")
+
+def get_quotes():
+    """统一行情入口: 传入股票列表, 返回每只股票的最新价/当前涨幅/分时均价/分时均价涨幅/乖离值"""
+    return quote_module.get_stock_info(stockCode_list, stockName_list)
+
 # Bark 推送配置(iOS): 填上你 Bark App 里的 Key, 留空则不推送
 BARK_SERVER = "https://api.day.app"  # 自建服务器就改成你的地址
 BARK_KEY = "vhkB4Fg2KH5hKFRJpjEmKL"
@@ -42,6 +56,14 @@ BARK_KEY = "vhkB4Fg2KH5hKFRJpjEmKL"
 # 模板匹配参数
 MATCH_THRESHOLD = 0.65  # 匹配分数阈值(0~1)。真信号一般>0.85,杂波一般<0.45
 NMS_RADIUS = 20         # 同一信号的去重半径(像素)
+
+# 行情阈值预警参数(与画面信号预警相互独立)
+PRICE_ALERT_ENABLED = True  # 总开关: False 则关闭涨跌幅/乖离预警
+PCT_UP_THRESHOLD = 5.0      # 涨幅上穿该值(%)预警: 从小于5%涨到大于5%
+PCT_DOWN_THRESHOLD = -5.0   # 跌幅下穿该值(%)预警: 从大于-5%跌到小于-5%
+BIAS_UP_THRESHOLD = 3.0     # 乖离上穿该值(百分点)预警: 从小于3%涨到大于3%
+BIAS_DOWN_THRESHOLD = -3.0  # 乖离下穿该值(百分点)预警: 从大于-3%跌到小于-3%
+MA_CROSS_ALERT_ENABLED = True  # 现价与分时均价金叉/死叉预警的单独开关(与涨跌幅/乖离预警互相独立)
 
 def load_template(path):
     tpl = cv2.imread(path, cv2.IMREAD_GRAYSCALE)
@@ -69,11 +91,15 @@ def bark_push(text):
     elif has_buy:
         title = "买入预警"
     else:
-        title = "信号预警"
+        title = "行情预警"
     def _send():
         try:
-            url = (f"{BARK_SERVER}/{BARK_KEY}/"
+            if title!="行情预警": 
+                url = (f"{BARK_SERVER}/{BARK_KEY}/"
                    f"{urllib.parse.quote(title)}/{urllib.parse.quote(text)}?sound=telegraph&call=1")
+            else:
+                url = (f"{BARK_SERVER}/{BARK_KEY}/"
+                   f"{urllib.parse.quote(title)}/{urllib.parse.quote(text)}?sound=alarm&call=1")
             # 绕过系统代理直连: 本机代理软件(127.0.0.1:7078)没在运行时, urlopen 会报 WinError 10061
             opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
             opener.open(url, timeout=5)
@@ -85,6 +111,48 @@ def speak(text):
     print(f"🔊 {text}")
     speaker.Speak(text, 1)  # 1 = 异步标志,调用后立即返回,声音后台播放
     bark_push(text)
+
+# 上一轮行情 {代码: 行字典}, 用于判断阈值是否被穿越; 首次获取只作基线, 不报警
+last_quote_rows = {}
+
+def check_quote_alerts():
+    """
+    行情阈值穿越预警(独立于画面信号预警), 两组功能各自有开关:
+      PRICE_ALERT_ENABLED 控制: 涨幅上穿/跌幅下穿/乖离双向穿越
+      MA_CROSS_ALERT_ENABLED 控制: 现价上穿分时均价(金叉)/下穿分时均价(死叉)
+    每轮先与上一轮数据比较, 只有"穿越"瞬间才报一次, 已越过阈值后的继续波动不重复报
+    """
+    global last_quote_rows
+    rows = get_quotes()
+    msgs = []
+    for r in rows:
+        prev = last_quote_rows.get(r["code"])
+        if prev is None:
+            continue
+        if PRICE_ALERT_ENABLED and r["pct"] is not None and prev["pct"] is not None:
+            # 涨幅上穿(如 4.8% -> 5.2%)
+            if prev["pct"] < PCT_UP_THRESHOLD <= r["pct"]:
+                msgs.append(f"{r['name']}涨幅超过{PCT_UP_THRESHOLD:g}%，当前{r['pct']:.2f}%")
+            # 跌幅下穿(如 -4.9% -> -5.1%)
+            if prev["pct"] > PCT_DOWN_THRESHOLD >= r["pct"]:
+                msgs.append(f"{r['name']}跌幅超过{PCT_DOWN_THRESHOLD:g}%，当前{r['pct']:.2f}%")
+            # 乖离上穿(如 2.8 -> 3.2)
+            if prev["bias"] is not None and r["bias"] is not None \
+                    and prev["bias"] < BIAS_UP_THRESHOLD <= r["bias"]:
+                msgs.append(f"{r['name']}乖离超过{BIAS_UP_THRESHOLD:g}%，当前{r['bias']:.2f}")
+            # 乖离下穿(如 -2.8 -> -3.2)
+            if prev["bias"] is not None and r["bias"] is not None \
+                    and prev["bias"] > BIAS_DOWN_THRESHOLD >= r["bias"]:
+                msgs.append(f"{r['name']}乖离跌破{BIAS_DOWN_THRESHOLD:g}%，当前{r['bias']:.2f}")
+        # 现价与分时均价金叉/死叉: 上一轮的现价在均价下方(含持平), 这轮转到上方 = 金叉; 反之为死叉
+        if MA_CROSS_ALERT_ENABLED and None not in (prev["price"], prev["avg_price"], r["price"], r["avg_price"]):
+            if prev["price"] <= prev["avg_price"] and r["price"] > r["avg_price"]:
+                msgs.append(f"{r['name']}现价上穿分时均价，金叉，最新价{r['price']:.2f}")
+            elif prev["price"] >= prev["avg_price"] and r["price"] < r["avg_price"]:
+                msgs.append(f"{r['name']}现价下穿分时均价，死叉，最新价{r['price']:.2f}")
+    last_quote_rows = {r["code"]: r for r in rows}
+    if msgs:
+        speak("!\n".join(dict.fromkeys(msgs)) + "！")
 
 def is_new_position(new_pos, old_positions, threshold=10):
     """
@@ -169,15 +237,28 @@ def scan_screen():
         new_found.sort(key=lambda x: (type_order[x[1]], x[0]))
         alert_msgs = [f"{cell_name(idx)}{sig_type}信号出现" for idx, sig_type in new_found]
         # 同一区域同方向只报一次
-        speak_msg = "，".join(dict.fromkeys(alert_msgs)) + "！"
+        speak_msg = "!\n".join(dict.fromkeys(alert_msgs)) + "！"
         speak(speak_msg)
 
     # 更新记录（以当前画面为准，旧信号消失就让它消失）
     last_signals = current_signals
     print(f"⏱️ 扫描完成(耗时{time.time()-t0:.1f}秒)。当前画面: 买入 {len(current_signals['买入'])}个, 卖出 {len(current_signals['卖出'])}个")
+    
+
 
 if __name__ == "__main__":
     print("🚀 监控已启动，按 'esc' 键停止。")
+
+    # 启动时打印一次行情快照, 验证所选数据源可用; 获取失败不影响监控
+    try:
+        rows = get_quotes()
+        print(f"📈 行情快照({DATA_SOURCE}数据源)  {time.strftime('%Y-%m-%d %H:%M:%S')}")
+        for r in rows:
+            print(f"  {r['name']}({r['code']}): 最新价 {r['price']}, 涨幅 {r['pct']:.2f}%, "
+                  f"分时均价 {r['avg_price']}, 均价涨幅 {r['avg_pct']:.2f}%, 乖离 {r['bias']:+.2f}")
+    except Exception as e:
+        print(f"⚠️ 行情获取失败: {e}")
+
     # 第一次运行先初始化画面状态，避免刚启动就狂叫
     scan_screen()
 
@@ -188,5 +269,12 @@ if __name__ == "__main__":
         try:
             time.sleep(10)
             scan_screen()
+            # 行情阈值预警(涨跌幅/乖离 + 金叉死叉, 两组各自开关); 失败不影响画面监控
+            if PRICE_ALERT_ENABLED or MA_CROSS_ALERT_ENABLED:
+                try:
+                    check_quote_alerts()
+                except Exception as e:
+                    print(f"⚠️ 行情预警出错: {e}")
         except Exception as e:
             print(f"⚠️ 扫描出错: {e}")
+  
