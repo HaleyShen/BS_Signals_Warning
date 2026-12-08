@@ -22,10 +22,20 @@ speaker = win32com.client.Dispatch("SAPI.SpVoice")
 speaker.Rate = 0  # 语速 -10 ~ 10
 
 # 截图区域（请务必改成你自己的屏幕坐标）
-#Precision 7740
-MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
-#latitude 7320
-#MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
+# 获取主机名
+#Latitue 7320    DESKTOP-1MJOOUE
+#Precision 7740  DESKTOP-LDQ260P
+hostName = socket.gethostname()
+# 设置监控屏幕区域和模板匹配参数
+with mss.MSS() as sct:
+    if hostName == "DESKTOP-LDQ260P":
+        MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}  # 与 MONITOR_REGION 一致
+        MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+        NMS_RADIUS = 20         # 同一信号的去重半径(像素)
+    elif hostName == "DESKTOP-1MJOOUE":
+        MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}  # 与 MONITOR_REGION 一致
+        MATCH_THRESHOLD = 0.58  # 低分辨率屏幕可调低,避免漏报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+        NMS_RADIUS = 10         # 同一信号的去重半径(像素)
 
 # 网格划分: M行N列, 区域序号按行分配 0,1,2,...
 GRID_ROWS = 3
@@ -33,8 +43,8 @@ GRID_COLS = 4
 
 # 股票名称与股票代码列表: 成员依次对应网格序号 0,1,2,..., 可自定义修改
 # 列表长度不足时,超出部分的序号仍按"序号N"播报
-stockName_list=['百合花','北方华创','超声电子','创业板指数','电科数字','海能达','金健米业','瑞芯微','盛剑科技','中京电子']
-stockCode_list=['sh603823','sz002371','sz000823','sz159381','sh600850','sz002583','sh600127','sh603893','sh603324','sz002579']
+stockName_list=['北方华创','创业板指数','烽火通信','瑞芯微','深科技']
+stockCode_list=['sz002371','sz159381','sh600498','sh603893','sz000021']
 
 # 行情数据源: "tx" = 腾讯, "sina" = 新浪, 改这一个变量即可切换
 DATA_SOURCE = "tx"
@@ -53,15 +63,6 @@ def get_quotes():
 # Bark 推送配置(iOS): 填上你 Bark App 里的 Key, 留空则不推送
 BARK_SERVER = "https://api.day.app"  # 自建服务器就改成你的地址
 BARK_KEY = "vhkB4Fg2KH5hKFRJpjEmKL"
-
-# 模板匹配参数
-MATCH_THRESHOLD = 0.58  # 匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
-if socket.gethostname() == "DESKTOP-1MJOOUE":
-    MATCH_THRESHOLD = 0.58  # 低分辨率屏幕可调低,避免漏报
-    NMS_RADIUS = 10         # 同一信号的去重半径(像素)
-elif socket.gethostname() == "DESKTOP-LDQ260P":
-    MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报
-    NMS_RADIUS = 20         # 同一信号的去重半径(像素)
 
 # 行情阈值预警参数(与画面信号预警相互独立)
 MA_CROSS_ALERT_ENABLED = True  # 现价与分时均价金叉/死叉预警的单独开关(与涨跌幅/乖离预警互相独立)
@@ -229,7 +230,8 @@ def scan_screen():
     # --- 核心比对逻辑 ---
     new_found = []  # (区域序号, 信号类型)
 
-    for sig_type in ["卖出", "买入"]:
+    #如果只要检测买入信号，则注释掉“卖出”循环即可
+    for sig_type in ["卖出","买入"]:
         for new_pos in current_signals[sig_type]:
             # 检查这个新坐标，在旧记录中是否存在
             if is_new_position(new_pos, last_signals[sig_type]):

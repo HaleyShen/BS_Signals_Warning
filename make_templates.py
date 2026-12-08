@@ -5,7 +5,7 @@
 原理:信号字符是纯色(红/绿),先严格阈值找到贯穿全图的信号竖线,
 再用宽松阈值(容忍抗锯齿边缘)在线旁窗口内取字符色块,保存为模板。
 
-用法: python make_templates.py [截图文件]   (默认 _diag.png)
+用法: python make_templates.py [截图文件]   (默认 candidate.png)
 生成: tpl_sell.png (红"卖"), tpl_buy.png (绿"买")
 如果行情软件换了字体/字号/配色,重新运行本脚本即可。
 """
@@ -13,7 +13,7 @@ import sys
 import cv2
 import numpy as np
 
-SRC = sys.argv[1] if len(sys.argv) > 1 else "_diag.png"
+SRC = sys.argv[1] if len(sys.argv) > 1 else "candidate.png"
 
 img = cv2.imread(SRC)
 if img is None:
