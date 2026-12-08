@@ -9,6 +9,7 @@ import threading
 import urllib.parse
 import urllib.request
 import win32com.client
+import socket
 
 
 
@@ -22,9 +23,9 @@ speaker.Rate = 0  # 语速 -10 ~ 10
 
 # 截图区域（请务必改成你自己的屏幕坐标）
 #Precision 7740
-# MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
+MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}
 #latitude 7320
-MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
+#MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}
 
 # 网格划分: M行N列, 区域序号按行分配 0,1,2,...
 GRID_ROWS = 3
@@ -55,7 +56,12 @@ BARK_KEY = "vhkB4Fg2KH5hKFRJpjEmKL"
 
 # 模板匹配参数
 MATCH_THRESHOLD = 0.58  # 匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
-NMS_RADIUS = 10         # 同一信号的去重半径(像素)
+if socket.gethostname() == "DESKTOP-1MJOOUE":
+    MATCH_THRESHOLD = 0.58  # 低分辨率屏幕可调低,避免漏报
+    NMS_RADIUS = 10         # 同一信号的去重半径(像素)
+elif socket.gethostname() == "DESKTOP-LDQ260P":
+    MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报
+    NMS_RADIUS = 20         # 同一信号的去重半径(像素)
 
 # 行情阈值预警参数(与画面信号预警相互独立)
 MA_CROSS_ALERT_ENABLED = True  # 现价与分时均价金叉/死叉预警的单独开关(与涨跌幅/乖离预警互相独立)
