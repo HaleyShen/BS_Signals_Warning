@@ -26,16 +26,33 @@ speaker.Rate = 0  # 语速 -10 ~ 10
 #Latitue 7320    DESKTOP-1MJOOUE
 #Precision 7740  DESKTOP-LDQ260P
 hostName = socket.gethostname()
+
+is_primary_screen = True  # 设置为 True 表示使用主屏幕截图，False 表示使用副屏幕截图
+
 # 设置监控屏幕区域和模板匹配参数
 with mss.MSS() as sct:
     if hostName == "DESKTOP-LDQ260P":
-        MONITOR_REGION = {"top": 0, "left": 112, "width": 3840, "height": 2008}  # 与 MONITOR_REGION 一致
-        MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
-        NMS_RADIUS = 20         # 同一信号的去重半径(像素)
+        if is_primary_screen:
+            prefix = "precision_primary"
+            MONITOR_REGION = {"top": 112, "left": 0, "width": 3840, "height": 1896}  # 与 MONITOR_REGION 一致
+            MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+            NMS_RADIUS = 20         # 同一信号的去重半径(像素)
+        else:
+            prefix = "precision_secondary"
+            MONITOR_REGION = {"top": 70, "left": 3840, "width": 1920, "height": 918}  # 与 MONITOR_REGION 一致
+            MATCH_THRESHOLD = 0.65  # 高分辨率屏幕可调高,避免误报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+            NMS_RADIUS = 20         # 同一信号的去重半径(像素)
     elif hostName == "DESKTOP-1MJOOUE":
-        MONITOR_REGION = {"top": 0, "left": 56, "width": 1920, "height": 1204}  # 与 MONITOR_REGION 一致
-        MATCH_THRESHOLD = 0.58  # 低分辨率屏幕可调低,避免漏报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
-        NMS_RADIUS = 10         # 同一信号的去重半径(像素)
+        if is_primary_screen:
+            prefix = "latitude_primary"
+            MONITOR_REGION = {"top": 56, "left": 0, "width": 1920, "height": 1092}  # 与 MONITOR_REGION 一致
+            MATCH_THRESHOLD = 0.58  # 低分辨率屏幕可调低,避免漏报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+            NMS_RADIUS = 10         # 同一信号的去重半径(像素)
+        else:
+            prefix = "latitude_secondary"
+            MONITOR_REGION = {"top": 70, "left": 1920, "width": 1920, "height": 918}  # 与 MONITOR_REGION 一致
+            MATCH_THRESHOLD = 0.65  # 低分辨率屏幕可调低,避免漏报,匹配分数阈值(0~1)。真信号一般>0.85,褪色信号可低至0.60,杂波一般<0.50
+            NMS_RADIUS = 20         # 同一信号的去重半径(像素)
 
 # 网格划分: M行N列, 区域序号按行分配 0,1,2,...
 GRID_ROWS = 3
@@ -43,8 +60,8 @@ GRID_COLS = 4
 
 # 股票名称与股票代码列表: 成员依次对应网格序号 0,1,2,..., 可自定义修改
 # 列表长度不足时,超出部分的序号仍按"序号N"播报
-stockName_list=['北方华创','创业板指数','烽火通信','瑞芯微','深科技']
-stockCode_list=['sz002371','sz159381','sh600498','sh603893','sz000021']
+stockName_list=['北方华创','常山北明','创业板指数','烽火通信','瑞芯微','深科技','四川长虹','拓维信息','张江高科','浙大网新','中京电子']
+stockCode_list=['sz002371','sz000158','sz159381','sh600498','sh603893','sz000021','sh600839','sz002261','sh600895','sh600797','sz002579']
 
 # 行情数据源: "tx" = 腾讯, "sina" = 新浪, 改这一个变量即可切换
 DATA_SOURCE = "tx"
@@ -79,7 +96,7 @@ def load_template(path):
     return (tpl > 0).astype(np.uint8)
 
 # 红"卖"、绿"买"模板（由 make_templates.py 生成）
-TEMPLATES = {"买入": load_template("tpl_buy.png"), "卖出": load_template("tpl_sell.png")}
+TEMPLATES = {"买入": load_template(f"{prefix}_tpl_buy.png"), "卖出": load_template(f"{prefix}_tpl_sell.png")}
 
 # 记录上一轮的信号坐标字典
 # 格式: { "买入": [(x1, y1), (x2, y2)], "卖出": [(x3, y3)] }
@@ -217,13 +234,16 @@ def find_signal_positions(mask, tpl):
                       (x + NMS_RADIUS, y + NMS_RADIUS), -1, -1)
     return hits
 
-def scan_screen():
+def scan_screen(alert=True):
+    """扫描一帧画面。alert=False 时只更新基线不报警(用于启动初始化)。"""
     global last_signals
     t0 = time.time()
     with mss.MSS() as sct:
         img = np.asarray(sct.grab(MONITOR_REGION))[:, :, :3]  # BGRA -> BGR
 
     masks = color_masks(img)
+    # cv2.imwrite(f"{prefix}_mask_sell.png", masks["卖出"] * 255)
+    # cv2.imwrite(f"{prefix}_mask_buy.png", masks["买入"] * 255)
     current_signals = {sig: find_signal_positions(masks[sig], tpl)
                        for sig, tpl in TEMPLATES.items()}
 
@@ -237,16 +257,19 @@ def scan_screen():
             if is_new_position(new_pos, last_signals[sig_type]):
                 idx = pos_to_cell_index(new_pos)
                 new_found.append((idx, sig_type))
-                print(f"✨ 发现新 {sig_type} 信号，位置: {new_pos}，区域: {cell_name(idx)}(序号{idx})")
+                if alert:
+                    print(f"✨ 发现新 {sig_type} 信号，位置: {new_pos}，区域: {cell_name(idx)}(序号{idx})")
 
     # 触发语音预警(先报卖出、再报买入, 各自按区域序号从小到大)
-    if new_found:
+    if new_found and alert:
         type_order = {"卖出": 0, "买入": 1}
         new_found.sort(key=lambda x: (type_order[x[1]], x[0]))
         alert_msgs = [f"{cell_name(idx)}{sig_type}信号出现" for idx, sig_type in new_found]
         # 同一区域同方向只报一次
         speak_msg = "!\n".join(dict.fromkeys(alert_msgs)) + "！"
         speak(speak_msg)
+    elif new_found:
+        print(f"📌 初始画面已有 {len(new_found)} 个信号，仅设为基线，不报警")
 
     # 更新记录（以当前画面为准，旧信号消失就让它消失）
     last_signals = current_signals
@@ -268,7 +291,7 @@ if __name__ == "__main__":
         print(f"⚠️ 行情获取失败: {e}")
 
     # 第一次运行先初始化画面状态，避免刚启动就狂叫
-    scan_screen()
+    scan_screen(alert=False)
 
     while True:
         if keyboard.is_pressed('esc'):
