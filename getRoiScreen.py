@@ -6,11 +6,11 @@ import socket
 #下面的代码是测试主副屏幕的监控区域
 with mss.MSS() as sct:
     region = sct.monitors[0]  # 扩展屏实际区域，对齐方式变了也不怕
-    print(f"扩展屏实际区域: {region}")
+    print(f"全局区域: {region}")
     region2 = sct.monitors[1]  # 扩展屏实际区域，对齐方式变了也不怕
-    print(f"扩展屏实际区域: {region2}")
+    print(f"主屏幕区域: {region2}")
     region3 = sct.monitors[2]  # 扩展屏实际区域，对齐方式变了也不怕
-    print(f"扩展屏实际区域: {region3}")
+    print(f"扩展屏区域: {region3}")
 
 
 # 获取主机名

@@ -19,7 +19,7 @@ import socket
 #Precision 7740  DESKTOP-LDQ260P
 hostName = socket.gethostname()
 
-is_primary_screen = True  # 设置为 True 表示使用主屏幕截图，False 表示使用副屏幕截图
+is_primary_screen = False  # 设置为 True 表示使用主屏幕截图，False 表示使用副屏幕截图
 
 if hostName == "DESKTOP-LDQ260P":
     if is_primary_screen:
@@ -76,8 +76,19 @@ def extract_char(loose, lx):
     # 竖线的纵向跨度;信号字符画在竖线旁,纵向必与竖线重叠,
     # 底部工具栏(如"增值"标签)等游离文字不重叠,据此排除
     if len(line_cols):
-        line_ys = np.where(strip[:, line_cols].any(axis=1))[0]
-        y_lo, y_hi = line_ys.min(), line_ys.max()
+        # 竖线本身是一段连续色块。线列上会混入其他红色元素(顶部虚线、底部
+        # 工具栏文字), 任取像素会把纵向跨度拉到全图, 使后面的重叠判别失效。
+        # 改为: 多数线列同时为红的行, 取最长连续段作为线的真实跨度。
+        rows = np.where(strip[:, line_cols].sum(axis=1) > len(line_cols) * 0.5)[0]
+        y_lo = y_hi = s = p = rows[0]
+        for c in rows[1:]:
+            if c - p > 3:  # 允许 3px 以内的抗锯齿断裂
+                if p - s > y_hi - y_lo:
+                    y_lo, y_hi = s, p
+                s = c
+            p = c
+        if p - s > y_hi - y_lo:
+            y_lo, y_hi = s, p
     else:
         y_lo, y_hi = 0, h - 1
     # 去掉竖线:整列置空,再向外各扩 1 列
@@ -114,5 +125,5 @@ for name in ("sell", "buy"):
             cv2.imwrite(fn, tpl)
             print(f"{name}: 竖线 x={lx} 字符左上角={pos} 尺寸={tpl.shape[1]}x{tpl.shape[0]} -> {fn}")
             break
-    else:
-        print(f"{name}: 未找到可用字符,请检查截图")
+        else:
+            print(f"{name}: 未找到可用字符,请检查截图")
