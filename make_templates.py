@@ -19,7 +19,7 @@ import socket
 #Precision 7740  DESKTOP-LDQ260P
 hostName = socket.gethostname()
 
-is_primary_screen = False  # 设置为 True 表示使用主屏幕截图，False 表示使用副屏幕截图
+is_primary_screen = True  # 设置为 True 表示使用主屏幕截图，False 表示使用副屏幕截图
 
 if hostName == "DESKTOP-LDQ260P":
     if is_primary_screen:
